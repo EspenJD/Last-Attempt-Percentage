@@ -18,7 +18,7 @@ struct LabelPosition {
     float offsetX, offsetY;
 };
 
-// The names are the values of the "label-position" setting.
+// The names are the values of the "label-position" setting, with its default first.
 constexpr std::array kPositions{
     LabelPosition{"Top Right", 1.f, 1.f, -10.f, 0.f},
     LabelPosition{"Top Middle", 0.5f, 1.f, 0.f, -20.f}, // Below the progress bar.
@@ -31,14 +31,18 @@ constexpr std::array kPositions{
 
 void placeLabel(CCNode* label) {
     auto const name = Mod::get()->getSettingValue<std::string>("label-position");
-    // Geode only accepts the values listed in mod.json, which are the names above.
-    auto const& position = *std::ranges::find(kPositions, name, &LabelPosition::name);
+    auto position = std::ranges::find(kPositions, name, &LabelPosition::name);
+    if (position == kPositions.end()) {
+        // Geode does not check the value it loads from the save file.
+        position = kPositions.begin();
+        log::warn("Unknown label position \"{}\", using \"{}\"", name, position->name);
+    }
     auto const screen = CCDirector::get()->getWinSize();
 
-    label->setAnchorPoint({position.anchorX, position.anchorY});
+    label->setAnchorPoint({position->anchorX, position->anchorY});
     label->setPosition({
-        screen.width * position.anchorX + position.offsetX,
-        screen.height * position.anchorY + position.offsetY,
+        screen.width * position->anchorX + position->offsetX,
+        screen.height * position->anchorY + position->offsetY,
     });
 }
 
@@ -54,7 +58,6 @@ std::string labelText(float percent) {
 
 class $modify(LastAttemptPlayLayer, PlayLayer) {
     struct Fields {
-        CCLabelBMFont* m_label = nullptr;
         float m_lastPercent = 0.f;
     };
 
@@ -69,7 +72,6 @@ class $modify(LastAttemptPlayLayer, PlayLayer) {
         label->setOpacity(180);
         label->setID("last-attempt-label"_spr);
         this->addChild(label, 1000); // On top of everything else.
-        m_fields->m_label = label;
         return true;
     }
 
@@ -84,7 +86,7 @@ class $modify(LastAttemptPlayLayer, PlayLayer) {
 
     void resetLevel() {
         PlayLayer::resetLevel();
-        if (auto label = m_fields->m_label) {
+        if (auto label = typeinfo_cast<CCLabelBMFont*>(this->getChildByID("last-attempt-label"_spr))) {
             label->setString(labelText(m_fields->m_lastPercent).c_str());
         }
     }
