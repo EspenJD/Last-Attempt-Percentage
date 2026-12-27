@@ -37,8 +37,5 @@
 				"Bottom Right"
 			]
 		}
-	},
-	"dependencies": {
-		"geode.node-ids": ">=v1.20.0"
 	}
 }
