@@ -1,18 +1,18 @@
 {
-	"geode": "4.8.0",
+	"geode": "6.2.0",
 	"gd": {
-		"win": "2.2074",
-		"android": "2.2074",
-		"mac": "2.2074",
-		"ios": "2.2074"
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
 	},
 	"id": "snix.last_attempt_percentage",
 	"name": "Last Attempt %",
-	"version": "v1.1.1",
+	"version": "v1.2.0",
 	"developer": "Snix",
 	"description": "Displays your last attempt percentage in the corner of the screen during gameplay",
 	"links": {
-		"source": "https://github.com/xnzim/Last-Attempt-Percentage",
+		"source": "https://github.com/EspenJD/Last-Attempt-Percentage",
 		"community": "https://discord.gg/389pKvby2t"
 	},
 	"settings": {
@@ -37,8 +37,5 @@
 				"Bottom Right"
 			]
 		}
-	},
-	"dependencies": {
-		"geode.node-ids": ">=v1.20.0"
 	}
 }

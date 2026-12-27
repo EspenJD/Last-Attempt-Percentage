@@ -1,120 +1,93 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
+#include <algorithm>
+#include <array>
+#include <string>
+#include <string_view>
+
 using namespace geode::prelude;
 
-static float s_lastAttemptPercent = 0.0f;
+namespace {
 
-// Helper function to format percentage based on settings
-std::string formatPercentage(float percent) {
-    bool showDecimals = Mod::get()->getSettingValue<bool>("show-decimals");
+struct LabelPosition {
+    std::string_view name;
+    // The point of the screen the label sits at, and of the label itself:
+    // 0 is the left or bottom side, 1 the right or top side.
+    float anchorX, anchorY;
+    float offsetX, offsetY;
+};
 
-    if (showDecimals) {
+// The names are the values of the "label-position" setting, with its default first.
+constexpr std::array kPositions{
+    LabelPosition{"Top Right", 1.f, 1.f, -10.f, -20.f}, // Below the percentage of the game.
+    LabelPosition{"Top Middle", 0.5f, 1.f, 0.f, -20.f}, // Below the progress bar.
+    LabelPosition{"Middle Left", 0.f, 0.5f, 10.f, 0.f},
+    LabelPosition{"Middle Right", 1.f, 0.5f, -10.f, 0.f},
+    LabelPosition{"Bottom Left", 0.f, 0.f, 10.f, 10.f},
+    LabelPosition{"Bottom Middle", 0.5f, 0.f, 0.f, 10.f},
+    LabelPosition{"Bottom Right", 1.f, 0.f, -10.f, 10.f},
+};
+
+void placeLabel(CCNode* label) {
+    auto const name = Mod::get()->getSettingValue<std::string>("label-position");
+    auto position = std::ranges::find(kPositions, name, &LabelPosition::name);
+    if (position == kPositions.end()) {
+        // Geode does not check the value it loads from the save file.
+        position = kPositions.begin();
+        log::warn("Unknown label position \"{}\", using \"{}\"", name, position->name);
+    }
+    auto const screen = CCDirector::get()->getWinSize();
+
+    label->setAnchorPoint({position->anchorX, position->anchorY});
+    label->setPosition({
+        screen.width * position->anchorX + position->offsetX,
+        screen.height * position->anchorY + position->offsetY,
+    });
+}
+
+std::string labelText(float percent) {
+    if (Mod::get()->getSettingValue<bool>("show-decimals")) {
         return fmt::format("Last: {:.2f}%", percent);
     }
-    else {
-        return fmt::format("Last: {:.0f}%", percent);
-    }
+    // Rounded down, like the percentage of the game itself.
+    return fmt::format("Last: {}%", static_cast<int>(percent));
 }
 
-// Helper function to get position based on setting
-CCPoint getPositionForLabel(const std::string& position, const CCSize& winSize) {
-    float padding = 10.0f;
+} // namespace
 
-    if (position == "Top Right") {
-        return ccp(winSize.width - 10.0f, winSize.height - 0.0f);
-    } else if (position == "Top Middle") {
-        return ccp(winSize.width / 2, winSize.height - 20.0f);  // Below progress bar
-    } else if (position == "Middle Left") {
-        return ccp(10.0f, winSize.height / 2);
-    } else if (position == "Middle Right") {
-        return ccp(winSize.width - 10.0f, winSize.height / 2);
-    } else if (position == "Bottom Left") {
-        return ccp(10.0f, padding);
-    } else if (position == "Bottom Middle") {
-        return ccp(winSize.width / 2, padding);
-    } else if (position == "Bottom Right") {
-        return ccp(winSize.width - 10.0f, padding);
-    }
-
-    // Default to top right if unknown
-    return ccp(winSize.width - 10.0f, winSize.height - 0.0f);
-}
-
-// Helper function to get anchor point based on position
-CCPoint getAnchorForPosition(const std::string& position) {
-    if (position.find("Right") != std::string::npos) {
-        return ccp(1.0f, position.find("Bottom") != std::string::npos ? 0.0f :
-                         position.find("Top") != std::string::npos ? 1.0f : 0.5f);
-    } else if (position.find("Left") != std::string::npos) {
-        return ccp(0.0f, position.find("Bottom") != std::string::npos ? 0.0f :
-                         position.find("Top") != std::string::npos ? 1.0f : 0.5f);
-    } else { // Middle
-        return ccp(0.5f, position.find("Bottom") != std::string::npos ? 0.0f :
-                         position.find("Top") != std::string::npos ? 1.0f : 0.5f);
-    }
-}
-
-class $modify(MyPlayLayer, PlayLayer) {
+class $modify(LastAttemptPlayLayer, PlayLayer) {
     struct Fields {
-        CCLabelBMFont* lastPercentLabel = nullptr;
-        bool m_hasDied = false;
+        float m_lastPercent = 0.f;
     };
 
-    bool init(GJGameLevel * level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) {
-            return false;
-        }
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        if (!PlayLayer::init(level, dontCreateObjects)) return false;
+        // Platformer levels have no percentage.
+        if (level->isPlatformer()) return true;
 
-        // Reset the % when entering a new level
-        s_lastAttemptPercent = 0.0f;
-
-        // Create the last attempt percentage label with saved value
-        std::string labelText = formatPercentage(s_lastAttemptPercent);
-        m_fields->lastPercentLabel = CCLabelBMFont::create(labelText.c_str(), "bigFont.fnt");
-        if (m_fields->lastPercentLabel) {
-            auto winSize = CCDirector::sharedDirector()->getWinSize();
-
-            // Get position setting and set label position accordingly
-            std::string position = Mod::get()->getSettingValue<std::string>("label-position");
-            m_fields->lastPercentLabel->setPosition(getPositionForLabel(position, winSize));
-            m_fields->lastPercentLabel->setAnchorPoint(getAnchorForPosition(position));
-
-            m_fields->lastPercentLabel->setScale(0.5f);
-            m_fields->lastPercentLabel->setOpacity(180);
-
-            this->addChild(m_fields->lastPercentLabel, 1000); // High z-order to ensure it's on top
-        }
-
+        auto label = CCLabelBMFont::create(labelText(0.f).c_str(), "bigFont.fnt");
+        placeLabel(label);
+        label->setScale(0.5f);
+        label->setOpacity(180);
+        label->setID("last-attempt-label"_spr);
+        this->addChild(label, 1000); // On top of everything else.
         return true;
     }
 
-    void destroyPlayer(PlayerObject * player, GameObject * object) {
+    void destroyPlayer(PlayerObject* player, GameObject* object) {
+        // The game also calls this without killing the player, as a check for cheats.
+        bool const wasDead = m_player1->m_isDead;
         PlayLayer::destroyPlayer(player, object);
-
-        // Set a flag indicating the player has died
-        m_fields->m_hasDied = true;
+        if (!wasDead && m_player1->m_isDead) {
+            m_fields->m_lastPercent = this->getCurrentPercent();
+        }
     }
 
     void resetLevel() {
-        // Only record the percentage if the player has actually died in the previous attempt
-        if (m_fields->m_hasDied) {
-            float currentPercent = this->getCurrentPercent();
-
-            // Only store the percentage if there was actual progress
-            if (currentPercent > 0.05f) {
-                s_lastAttemptPercent = currentPercent;
-            }
-
-            // Update the label to show the stored percentage
-            if (m_fields->lastPercentLabel) {
-                std::string labelText = formatPercentage(s_lastAttemptPercent);
-                m_fields->lastPercentLabel->setString(labelText.c_str());
-            }
-        }
-
         PlayLayer::resetLevel();
-        // Reset the death flag for the new attempt
-        m_fields->m_hasDied = false;
+        if (auto label = typeinfo_cast<CCLabelBMFont*>(this->getChildByID("last-attempt-label"_spr))) {
+            label->setString(labelText(m_fields->m_lastPercent).c_str());
+        }
     }
 };
