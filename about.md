@@ -6,8 +6,9 @@ Displays your last death percentage on screen while playing levels!
 - Shows the percentage from your previous attempt
 - Customizable display position (7 options)
 - Optional decimal precision (XX.XX%)
-- Smart death detection - only records actual deaths, not respawns
+- Smart death detection - only records actual deaths, not restarts
 - Resets when entering a new level
+- Not shown in platformer levels, which have no percentage
 
 ## Settings
 - **Show Decimal Percentages**: Toggle between integer (47%) and decimal (47.32%) display
