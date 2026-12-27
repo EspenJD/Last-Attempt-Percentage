@@ -20,7 +20,7 @@ struct LabelPosition {
 
 // The names are the values of the "label-position" setting, with its default first.
 constexpr std::array kPositions{
-    LabelPosition{"Top Right", 1.f, 1.f, -10.f, 0.f},
+    LabelPosition{"Top Right", 1.f, 1.f, -10.f, -20.f}, // Below the percentage of the game.
     LabelPosition{"Top Middle", 0.5f, 1.f, 0.f, -20.f}, // Below the progress bar.
     LabelPosition{"Middle Left", 0.f, 0.5f, 10.f, 0.f},
     LabelPosition{"Middle Right", 1.f, 0.5f, -10.f, 0.f},
