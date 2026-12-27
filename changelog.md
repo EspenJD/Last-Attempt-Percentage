@@ -1,6 +1,9 @@
-# 1.1.2
-- Updated for GD 2.2081 and Geode 5.7.1
-- Internal code cleanup
+# 1.2.0
+- Updated for Geometry Dash 2.2091 and Geode 6.2.0
+- Fixed restarting or completing a level being counted as a death
+- Fixed the percentage being rounded up: dying at 47.6% now shows 47%, like the game does
+- Fixed the label showing a meaningless percentage in platformer levels: it is not shown there anymore
+- Node IDs is no longer required
 
 # 1.1.1
 - Added links to mod-page

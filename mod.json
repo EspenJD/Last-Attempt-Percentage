@@ -8,7 +8,7 @@
 	},
 	"id": "snix.last_attempt_percentage",
 	"name": "Last Attempt %",
-	"version": "v1.1.2",
+	"version": "v1.2.0",
 	"developer": "Snix",
 	"description": "Displays your last attempt percentage in the corner of the screen during gameplay",
 	"links": {
